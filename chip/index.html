@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Free microchip reservation — TOOQ</title>
+    <meta name="description" content="For clinics: check a pet's free microchip reservation." />
+    <!--
+      The address of this page holds a private code. Keep it out of search engines and
+      out of the Referer header, and do not add the TikTok / Meta pixels the other pages
+      have: they send the full address. No app-install banner either, clinics don't need the app.
+    -->
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#FFF6EE" />
+    <link rel="icon" type="image/png" href="../assets/app_icon.png" />
+    <link rel="apple-touch-icon" href="../assets/app_icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Tajawal is the app's Arabic font: Nunito has no Arabic letters. -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../assets/site.css" />
+    <style>
+      body {
+        font-family: "Nunito", "Tajawal", "Segoe UI", system-ui, sans-serif;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      .site-header {
+        padding: 12px 0;
+      }
+      .page {
+        max-width: 520px;
+        padding-bottom: 16px;
+      }
+      .card {
+        overflow: hidden;
+      }
+
+      /* ---------- messages: loading, no code, not valid, could not check ---------- */
+      .message {
+        padding: 40px 24px;
+        text-align: center;
+      }
+      .message .mark {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 16px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--teal-soft);
+        color: var(--teal-dark);
+      }
+      .message .mark svg {
+        width: 34px;
+        height: 34px;
+      }
+      .message h1 {
+        font-size: 1.375rem;
+        margin-bottom: 8px;
+      }
+      .message p {
+        color: var(--text-secondary);
+      }
+      .message .btn {
+        margin-top: 22px;
+      }
+      .message.invalid {
+        background: var(--danger-soft);
+        border-color: var(--danger);
+      }
+      .message.invalid .mark {
+        background: var(--danger);
+        color: var(--white);
+      }
+      .message.invalid h1 {
+        color: var(--danger);
+      }
+      .message.invalid p {
+        color: var(--text);
+      }
+      .spinner {
+        width: 44px;
+        height: 44px;
+        margin: 0 auto 16px;
+        border: 4px solid var(--mint);
+        border-top-color: var(--teal-dark);
+        border-radius: 50%;
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .spinner {
+          animation-duration: 3s;
+        }
+      }
+
+      /* ---------- valid reservation ---------- */
+      .valid-banner {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--teal-soft);
+        background: color-mix(in srgb, var(--success) 16%, var(--white));
+        border-bottom: 2px solid var(--success);
+      }
+      .valid-banner svg {
+        width: 32px;
+        height: 32px;
+        flex: none;
+        color: var(--success);
+      }
+      .valid-banner h1 {
+        font-size: 1.25rem;
+      }
+
+      /* The whole photo is shown, never cropped: staff compare it with the animal. */
+      .photo {
+        width: 100%;
+        height: auto;
+        min-height: 200px;
+        max-height: 52vh;
+        object-fit: contain;
+        background: var(--teal-soft);
+      }
+      .photo.placeholder {
+        height: 200px;
+        padding: 28px;
+      }
+      .pet-name {
+        padding: 14px 16px;
+        font-size: 1.75rem;
+        text-align: center;
+        overflow-wrap: anywhere;
+      }
+
+      .chip-warning {
+        display: flex;
+        gap: 12px;
+        margin: 0 16px 16px;
+        padding: 14px;
+        background: var(--coral-soft);
+        border: 1.5px solid var(--coral);
+        border-radius: var(--r-input);
+      }
+      .chip-warning svg {
+        width: 24px;
+        height: 24px;
+        flex: none;
+        color: var(--coral);
+      }
+      .chip-warning .number {
+        display: block;
+        font-size: 1.25rem;
+        font-weight: 700;
+        overflow-wrap: anywhere;
+      }
+      .chip-warning strong {
+        display: block;
+      }
+
+      .clinic {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 0 16px;
+        padding: 14px;
+        background: var(--teal-soft);
+        border: 1px solid var(--border);
+        border-radius: var(--r-input);
+      }
+      .clinic img {
+        width: 52px;
+        height: 52px;
+        flex: none;
+        object-fit: contain;
+        background: var(--white);
+        border-radius: var(--r-input);
+      }
+      .clinic > div {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .clinic h2 {
+        font-size: 1.125rem;
+      }
+
+      .row {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 11px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .row dt {
+        flex: none;
+        color: var(--text-secondary);
+      }
+      .row dd {
+        min-width: 0;
+        font-weight: 600;
+        text-align: end;
+        overflow-wrap: anywhere;
+      }
+      .details {
+        padding: 8px 16px 0;
+      }
+      .refs {
+        padding: 8px 16px 14px;
+        font-size: 0.8125rem;
+      }
+      .refs .row {
+        padding: 4px 0;
+        border-bottom: 0;
+      }
+      .details .row:last-child {
+        border-bottom: 0;
+      }
+      .refs {
+        border-top: 1px solid var(--border);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container">
+        <a class="logo" href="../" aria-label="TOOQ"><img src="../assets/logo.svg" alt="TOOQ" /></a>
+        <button class="btn btn-ghost btn-small" type="button" id="lang-switch"></button>
+      </div>
+    </header>
+
+    <!-- One section is shown at a time; text comes from TEXT below, by data-t. -->
+    <main class="container page">
+      <section class="card message" data-state="loading" role="status">
+        <div class="spinner" aria-hidden="true"></div>
+        <p data-t="loading">Checking the reservation…</p>
+        <noscript>This page needs JavaScript to check the code.</noscript>
+      </section>
+
+      <section class="card message" data-state="no-code" hidden>
+        <div class="mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8h3v3H8zM13 13h3v3h-3z" />
+          </svg>
+        </div>
+        <h1 data-t="noCode"></h1>
+      </section>
+
+      <section class="card message invalid" data-state="invalid" role="alert" hidden>
+        <div class="mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </div>
+        <h1 data-t="invalidTitle"></h1>
+        <p data-t="invalidBody"></p>
+      </section>
+
+      <section class="card message" data-state="unchecked" role="alert" hidden>
+        <div class="mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6" /></svg>
+        </div>
+        <h1 data-t="uncheckedTitle"></h1>
+        <p data-t="uncheckedBody"></p>
+        <button class="btn btn-primary" type="button" id="retry" data-t="retry"></button>
+      </section>
+
+      <section class="card" data-state="valid" hidden>
+        <div class="valid-banner" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="12" fill="currentColor" />
+            <path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <h1 data-t="valid"></h1>
+        </div>
+
+        <img class="photo" id="photo" alt="" />
+        <h2 class="pet-name"><bdi id="pet-name"></bdi></h2>
+
+        <div class="chip-warning" id="chip-warning" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5L22 20.5H2zM12 10v4.5M12 17.5v.01" /></svg>
+          <div>
+            <span data-t="chipEntered"></span>
+            <span class="number"><bdi id="chip-number"></bdi></span>
+            <strong data-t="chipCheck"></strong>
+          </div>
+        </div>
+
+        <div class="clinic">
+          <img id="clinic-logo" alt="" hidden />
+          <div>
+            <span class="supporting" data-t="clinic"></span>
+            <h2><bdi id="clinic-name"></bdi></h2>
+            <bdi class="supporting" id="clinic-address"></bdi>
+          </div>
+        </div>
+
+        <dl class="details" id="details"></dl>
+        <dl class="refs" id="refs"></dl>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="top">
+          <img class="logo" src="../assets/logo.svg" alt="TOOQ" />
+          <p data-t="tagline"></p>
+        </div>
+        <div class="legal" lang="en" dir="ltr">
+          © 2026 Tanami Company. All rights reserved.<br />
+          TOOQ is developed and owned by Tanami Company — Mangaf, Al-Ahmadi Governorate, Kuwait.<br />
+          Contact: <a href="tel:+96566676522">+965 6667 6522</a>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      // The same API as register/index.html. Endpoint docs: tooq-backend/docs/api.md,
+      // "GET /api/public/chip-reservations/:code"; page brief: docs/website-chip-campaign.md.
+      const API_BASE = "https://d18iikljzzylqe.cloudfront.net";
+      const TIMEOUT_MS = 20000;
+
+      // Words the app also has (species, gender, ages) are the app's own, from its l10n files.
+      const TEXT = {
+        en: {
+          otherLang: "العربية",
+          title: "Free microchip reservation — TOOQ",
+          tagline: "Your pet, connected. TOOQ keeps you and your pet together — identity, care and safety in one app.",
+          loading: "Checking the reservation…",
+          noCode: "Scan the QR code from the Tooq app",
+          invalidTitle: "This QR code is not valid",
+          invalidBody: "Ask the owner to open the reservation in the Tooq app and scan again.",
+          uncheckedTitle: "Could not check the code",
+          uncheckedBody: "This does not mean the code is wrong. Check your connection and try again.",
+          retry: "Try again",
+          valid: "Valid reservation",
+          photoOf: (name) => `Photo of ${name}`,
+          noPhoto: "No photo",
+          chipEntered: "The owner entered a microchip number:",
+          chipCheck: "Check for an existing chip first.",
+          clinic: "Reserved at",
+          species: "Species",
+          breed: "Breed",
+          color: "Colour",
+          gender: "Gender",
+          age: "Age",
+          weight: "Weight",
+          neutered: "Neutered",
+          owner: "Owner",
+          petId: "Pet ID",
+          reservationId: "Reservation no.",
+          reservedAt: "Reserved on",
+          yes: "Yes",
+          no: "No",
+          genders: { male: "Male", female: "Female" },
+          speciesNames: { dog: "Dog", cat: "Cat", bird: "Bird", rabbit: "Rabbit", hamster: "Hamster", fish: "Fish", reptile: "Reptile" },
+          kg: (n) => `${n} kg`,
+          years: { one: "1 year", other: "# years" },
+          months: { one: "1 month", other: "# months" },
+          underMonth: "Under a month",
+          and: (a, b) => `${a} and ${b}`,
+          about: (age) => `About ${age.toLowerCase()}`,
+          dateLocale: "en-GB",
+        },
+        ar: {
+          otherLang: "English",
+          title: "حجز شريحة إلكترونية مجانية — TOOQ",
+          tagline: "حيوانك الأليف على تواصل معك دائمًا. يجمع TOOQ الهوية والرعاية والأمان في تطبيق واحد.",
+          loading: "جارٍ التحقق من الحجز…",
+          noCode: "امسح رمز QR من تطبيق Tooq",
+          invalidTitle: "رمز QR هذا غير صالح",
+          invalidBody: "اطلب من المالك فتح الحجز في تطبيق Tooq ثم امسح الرمز مرة أخرى.",
+          uncheckedTitle: "تعذّر التحقق من الرمز",
+          uncheckedBody: "هذا لا يعني أن الرمز غير صحيح. تحقق من اتصالك وحاول مرة أخرى.",
+          retry: "حاول مرة أخرى",
+          valid: "حجز صالح",
+          photoOf: (name) => `صورة ${name}`,
+          noPhoto: "لا توجد صورة",
+          chipEntered: "أدخل المالك رقم شريحة إلكترونية:",
+          chipCheck: "تحقق أولًا من وجود شريحة سابقة.",
+          clinic: "الحجز لدى",
+          species: "النوع",
+          breed: "السلالة",
+          color: "اللون",
+          gender: "الجنس",
+          age: "العمر",
+          weight: "الوزن",
+          neutered: "معقّم",
+          owner: "المالك",
+          petId: "رقم الحيوان",
+          reservationId: "رقم الحجز",
+          reservedAt: "تاريخ الحجز",
+          yes: "نعم",
+          no: "لا",
+          genders: { male: "ذكر", female: "أنثى" },
+          speciesNames: { dog: "كلب", cat: "قط", bird: "طائر", rabbit: "أرنب", hamster: "هامستر", fish: "سمكة", reptile: "زاحف" },
+          kg: (n) => `${n} كغ`,
+          years: { one: "سنة واحدة", two: "سنتان", few: "# سنوات", many: "# سنة", other: "# سنة" },
+          months: { one: "شهر واحد", two: "شهران", few: "# أشهر", many: "# شهرًا", other: "# شهر" },
+          underMonth: "أقل من شهر",
+          and: (a, b) => `${a} و${b}`,
+          about: (age) => `حوالي ${age}`,
+          // Western digits, as in the app.
+          dateLocale: "ar-KW-u-ca-gregory-nu-latn",
+        },
+      };
+
+      const $ = (id) => document.getElementById(id);
+      const code = (new URLSearchParams(location.search).get("code") || "").trim();
+
+      let lang = savedLang() || ((navigator.language || "").toLowerCase().startsWith("ar") ? "ar" : "en");
+      let state = "loading";
+      let data = null;
+
+      // Storage can be blocked (private browsing); the switch then lasts for this visit only.
+      function savedLang() {
+        try {
+          const saved = localStorage.getItem("tooq-lang");
+          return saved in TEXT ? saved : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      const isSet = (value) => value !== null && value !== undefined && value !== "";
+
+      function plural(forms, n) {
+        const form = forms[new Intl.PluralRules(lang).select(n)] || forms.other;
+        return form.replace("#", n);
+      }
+
+      function formatDate(date) {
+        return new Intl.DateTimeFormat(TEXT[lang].dateLocale, { day: "numeric", month: "long", year: "numeric" }).format(date);
+      }
+
+      function ageText(dateOfBirth, approximate) {
+        const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateOfBirth || "");
+        if (!parts) return null;
+        const t = TEXT[lang];
+        // Built from its parts: new Date("2023-05-01") is UTC and can land on the day before.
+        const born = new Date(+parts[1], +parts[2] - 1, +parts[3]);
+        const now = new Date();
+        let total = (now.getFullYear() - born.getFullYear()) * 12 + now.getMonth() - born.getMonth();
+        if (now.getDate() < born.getDate()) total -= 1;
+        total = Math.max(total, 0);
+        const years = Math.floor(total / 12);
+        const months = total % 12;
+
+        if (approximate) return t.about(years ? plural(t.years, years) : months ? plural(t.months, months) : t.underMonth);
+        const bits = [];
+        if (years) bits.push(plural(t.years, years));
+        if (months) bits.push(plural(t.months, months));
+        const age = bits.length === 2 ? t.and(bits[0], bits[1]) : bits[0] || t.underMonth;
+        return `${age} (${formatDate(born)})`;
+      }
+
+      // Names, breeds and colours are typed by users: textContent only, never innerHTML.
+      // <bdi> keeps an English value in order inside an Arabic line, and the reverse.
+      function fillRows(list, rows) {
+        list.replaceChildren();
+        for (const [label, value] of rows) {
+          if (!isSet(value)) continue;
+          const row = document.createElement("div");
+          row.className = "row";
+          const dt = document.createElement("dt");
+          dt.textContent = label;
+          const dd = document.createElement("dd");
+          const bdi = document.createElement("bdi");
+          bdi.textContent = value;
+          dd.append(bdi);
+          row.append(dt, dd);
+          list.append(row);
+        }
+        list.hidden = !list.children.length;
+      }
+
+      function showPlaceholder() {
+        const photo = $("photo");
+        photo.onerror = null;
+        photo.classList.add("placeholder");
+        photo.src = "../assets/pet_avatar.svg";
+        photo.alt = TEXT[lang].noPhoto;
+      }
+
+      function renderReservation() {
+        const t = TEXT[lang];
+        const { reservation, clinic, pet, owner } = data;
+
+        $("pet-name").textContent = pet.name;
+        const photo = $("photo");
+        if (!isSet(pet.photoUrl)) {
+          showPlaceholder();
+        } else if (photo.getAttribute("src") !== pet.photoUrl && !photo.classList.contains("placeholder")) {
+          photo.onerror = showPlaceholder;
+          photo.src = pet.photoUrl;
+        }
+        photo.alt = photo.classList.contains("placeholder") ? t.noPhoto : t.photoOf(pet.name);
+
+        $("chip-warning").hidden = !isSet(pet.microchipNumber);
+        $("chip-number").textContent = isSet(pet.microchipNumber) ? pet.microchipNumber : "";
+
+        $("clinic-name").textContent = (lang === "ar" ? clinic.nameAr || clinic.nameEn : clinic.nameEn || clinic.nameAr) || "";
+        $("clinic-address").textContent = clinic.address || "";
+        const logo = $("clinic-logo");
+        if (isSet(clinic.logoUrl) && !logo.getAttribute("src")) {
+          logo.onload = () => (logo.hidden = false);
+          logo.src = clinic.logoUrl;
+        }
+
+        const speciesKey = Object.hasOwn(t.speciesNames, pet.species) ? t.speciesNames[pet.species] : pet.species;
+        fillRows($("details"), [
+          [t.species, speciesKey],
+          [t.breed, pet.breed],
+          [t.color, pet.color],
+          [t.gender, t.genders[pet.gender]],
+          [t.age, ageText(pet.dateOfBirth, pet.dateOfBirthApproximate)],
+          [t.weight, isSet(pet.weightKg) ? t.kg(pet.weightKg) : null],
+          [t.neutered, isSet(pet.neutered) ? (pet.neutered ? t.yes : t.no) : null],
+          [t.owner, owner && owner.name],
+        ]);
+        fillRows($("refs"), [
+          [t.petId, pet.id],
+          [t.reservationId, reservation.id],
+          [t.reservedAt, formatDate(new Date(reservation.reservedAt))],
+        ]);
+      }
+
+      function render() {
+        const t = TEXT[lang];
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+        document.title = t.title;
+        const other = $("lang-switch");
+        other.textContent = t.otherLang;
+        other.lang = lang === "ar" ? "en" : "ar";
+        document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t[el.dataset.t]));
+        if (state === "valid") renderReservation();
+        document.querySelectorAll("[data-state]").forEach((el) => (el.hidden = el.dataset.state !== state));
+      }
+
+      function show(next) {
+        state = next;
+        render();
+      }
+
+      // "Not valid" is only ever the API's own 404 or 400. Everything else (offline, timeout,
+      // 5xx, an answer we can't read) is "could not check", so that a network problem never
+      // turns away a real reservation.
+      async function check() {
+        if (!code) return show("no-code");
+        show("loading");
+        const abort = new AbortController();
+        const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+        try {
+          const res = await fetch(`${API_BASE}/api/public/chip-reservations/${encodeURIComponent(code)}`, { signal: abort.signal });
+          if (res.status === 404 || res.status === 400) return show("invalid");
+          if (res.status !== 200) return show("unchecked");
+          data = await res.json();
+          show("valid");
+        } catch (_) {
+          show("unchecked");
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      $("retry").addEventListener("click", check);
+      $("lang-switch").addEventListener("click", () => {
+        lang = lang === "ar" ? "en" : "ar";
+        try {
+          localStorage.setItem("tooq-lang", lang);
+        } catch (_) {
+          /* not saved */
+        }
+        render();
+      });
+
+      check();
+    </script>
+  </body>
+</html>
